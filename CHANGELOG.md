@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `brief` counts a unit's exported classes in its "exports" heading, so a unit that exports only a
+  class reads `exports (1):` above `class Counter`, not `exports (0):`. A class with one method
+  reads `(1 method: bump)`, not "1 methods" (#2235).
 - Docs: the stdout bullet of "What a call is compared on" in how-it-works names every call `record`
   keeps as `stdout`: Ruby `printf`, `putc` and `p`, Kotlin `print`, PHP `vprintf` and C#
   `Console.Out` were missing. A new `tests/printers_doc.rs` fails when a printer is added to the

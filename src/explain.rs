@@ -306,7 +306,7 @@ fn brief(crate_dir: &Path) -> Result<String> {
     }
 
     let port = std::fs::read_to_string(crate_dir.join("src/port.rs")).unwrap_or_default();
-    let _ = writeln!(out, "\nexports ({}):", m.exports.len());
+    let _ = writeln!(out, "\nexports ({}):", m.exports.len() + m.classes.len());
     for f in &m.exports {
         let params: Vec<String> = f
             .params
@@ -344,9 +344,14 @@ fn brief(crate_dir: &Path) -> Result<String> {
         let methods: Vec<&str> = class.methods.iter().map(|f| f.name.as_str()).collect();
         let _ = writeln!(
             out,
-            "  class {} ({} methods: {})   {}:{}",
+            "  class {} ({} {}: {})   {}:{}",
             class.name,
             methods.len(),
+            if methods.len() == 1 {
+                "method"
+            } else {
+                "methods"
+            },
             methods.join(", "),
             class.file,
             class.line
@@ -580,20 +585,26 @@ mod tests {
 
     /// A repository with one unit, bridged: the folder to remove and the crate it made.
     fn bridged(tag: &str) -> (PathBuf, PathBuf) {
+        bridged_unit(
+            tag,
+            "src/text.ts",
+            "export function shoutLoud(s: string, times?: number): string {\n  if (s === '') throw new TypeError('empty')\n  return s.toUpperCase()\n}\nexport function each(f: (x: number) => number): number { return f(1) }\n",
+        )
+    }
+
+    /// A repository whose one unit is `unit`, holding `source`, bridged: the folder to remove and
+    /// the crate it made.
+    fn bridged_unit(tag: &str, unit: &str, source: &str) -> (PathBuf, PathBuf) {
         let dir = std::env::temp_dir().join(format!("ra-brief-{tag}-{}", std::process::id()));
         let root = dir.join("repo");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(root.join("src")).unwrap();
         std::fs::write(root.join("package.json"), "{\"name\":\"p\"}").unwrap();
-        std::fs::write(
-            root.join("src/text.ts"),
-            "export function shoutLoud(s: string, times?: number): string {\n  if (s === '') throw new TypeError('empty')\n  return s.toUpperCase()\n}\nexport function each(f: (x: number) => number): number { return f(1) }\n",
-        )
-        .unwrap();
+        std::fs::write(root.join(unit), source).unwrap();
         let crate_dir = dir.join("text-rs");
         rust_anything::bridge::bridge(&rust_anything::bridge::Options {
             root: &root,
-            unit: "src/text.ts",
+            unit,
             kind: Some(rust_anything::bridge::Kind::Napi),
             out: Some(crate_dir.clone()),
             name: None,
@@ -612,7 +623,13 @@ mod tests {
     fn brief_names_exports_kept_functions_and_the_recording() {
         let (dir, crate_dir) = bridged("crate with spaces");
         let before = brief(&crate_dir).unwrap();
-        assert!(before.contains("shoutLoud(s: string, times?: number): string   src/text.ts:1"));
+        // `each` is kept in the original, so the heading counts `shoutLoud` alone.
+        assert!(
+            before.contains(
+                "\nexports (1):\n  shoutLoud(s: string, times?: number): string   src/text.ts:1"
+            ),
+            "{before}"
+        );
         assert!(before.contains("port: pub fn shout_loud("), "{before}");
         assert!(
             before.contains("kept in the original (1):\n  each "),
@@ -640,6 +657,21 @@ mod tests {
             "{after}"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn brief_counts_a_class_among_the_exports() {
+        let (dir, crate_dir) = bridged_unit(
+            "class",
+            "src/counter.ts",
+            "export class Counter {\n  private n = 0\n  bump(by: number): number { this.n += by; return this.n }\n}\n",
+        );
+        let text = brief(&crate_dir).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(
+            text.contains("\nexports (1):\n  class Counter (1 method: bump)   src/counter.ts:1\n"),
+            "{text}"
+        );
     }
 
     #[test]
