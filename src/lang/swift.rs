@@ -853,7 +853,28 @@ fn literal_default(d: &str) -> bool {
         && d.ends_with('"')
         && !d.starts_with("\"\"\"")
         && !d.contains("\\(");
-    numeric || string || matches!(d, "true" | "false" | "nil" | "[]" | "[:]")
+    numeric || string || raw_string(d) || matches!(d, "true" | "false" | "nil" | "[]" | "[:]")
+}
+
+/// A single-line raw string (`#"\"#`, `##"a"#b"##`) with no interpolation (`\#(x)`, with as
+/// many `#` as the delimiter).
+fn raw_string(d: &str) -> bool {
+    let hashes = d.len() - d.trim_start_matches('#').len();
+    if hashes == 0 {
+        return false;
+    }
+    let delimiter = &d[..hashes];
+    let close = format!("\"{delimiter}");
+    let Some(body) = d[hashes..]
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix(close.as_str()))
+    else {
+        return false;
+    };
+    !body.starts_with("\"\"")
+        && !body.contains('\n')
+        && !body.contains(close.as_str())
+        && !body.contains(&format!("\\{delimiter}("))
 }
 
 fn is_name_path(d: &str) -> bool {
@@ -1400,7 +1421,7 @@ func generic(_ value: Pair<Int>) -> Int { 0 }
 
     #[test]
     fn exports_are_top_level_and_visible() {
-        let src = r#"import Foundation
+        let src = r###"import Foundation
 
 enum ParseError: Error { case empty }
 
@@ -1422,10 +1443,11 @@ let defaultWidth = 8
 public enum Fill { public static let dash = "-" }
 public func pad(_ s: String, width: Int = defaultWidth, fill: String = Fill.dash) -> String { s }
 func fill(_ s: String, fill: String = Fill.dash) -> String { s }
-func join(_ xs: [String], sep: String = ", ", width: Int = 8, neg: Int = -1, big: Int = 0x1_F, on: Bool = true, tag: String? = nil, more: [Int] = [], seen: [String: Int] = [:], k: Double = 1.5e3) -> String { sep }
+func join(_ xs: [String], sep: String = ", ", win: String = #"\"#, path: String = ##"C:\"temp"#\"##, width: Int = 8, neg: Int = -1, big: Int = 0x1_F, on: Bool = true, tag: String? = nil, more: [Int] = [], seen: [String: Int] = [:], k: Double = 1.5e3) -> String { sep }
 func scaled(by k: Double = Double.pi * 2) -> Double { k }
 func greet(_ name: String, note: String = "hi \(defaultWidth)") -> String { note }
-"#;
+func rawGreet(_ name: String, note: String = #"hi \#(defaultWidth)"#) -> String { note }
+"###;
         let out = exports("Sources/Lib/Text.swift", src);
         let got: Vec<(&str, Option<&str>)> = out
             .iter()
@@ -1467,6 +1489,12 @@ func greet(_ name: String, note: String = "hi \(defaultWidth)") -> String { note
                         "has a default (`\"hi \\(defaultWidth)\"`) that is not a literal, which the wrapper cannot copy"
                     )
                 ),
+                (
+                    "rawGreet",
+                    Some(
+                        "has a default (`#\"hi \\#(defaultWidth)\"#`) that is not a literal, which the wrapper cannot copy"
+                    )
+                ),
             ]
         );
         assert_eq!(
@@ -1480,6 +1508,32 @@ func greet(_ name: String, note: String = "hi \(defaultWidth)") -> String { note
             Some("func shout(word w: String) -> String")
         );
         assert_eq!(out[1].params[0].name, "w");
+    }
+
+    #[test]
+    fn a_raw_string_default_is_a_literal() {
+        // Written with escapes: `"#` would end a Rust raw string.
+        for d in [
+            "#\"\\\"#",
+            "#\"C:\\temp\\\"#",
+            "##\"a\"#b\"##",
+            "#\"\"#",
+            "##\"x \\#(y)\"##",
+        ] {
+            assert!(literal_default(d), "{d}");
+        }
+        for d in [
+            "#\"hi \\#(x)\"#",
+            "##\"hi \\##(x)\"##",
+            "#\"open",
+            "#\"a\"##",
+            "#\"\"\"a\"\"\"#",
+            "#\"a\nb\"#",
+            "#\"a\"# + \"b\"#",
+            "#",
+        ] {
+            assert!(!literal_default(d), "{d}");
+        }
     }
 
     #[test]

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Swift: a function whose default is a single-line raw string, such as `sep: String = #"\"#` or
+  `root: String = #"C:\temp\"#`, is bridged, and the wrapper copies the default as written. Before,
+  it stayed in Swift with "has a default (`#"\"#`) that is not a literal". A raw string with
+  interpolation (`#"hi \#(x)"#`) still keeps the function in Swift, as `"hi \(x)"` does (#2240).
 - Docs: the stdout bullet of "What a call is compared on" in how-it-works names every call `record`
   keeps as `stdout`: Ruby `printf`, `putc` and `p`, Kotlin `print`, PHP `vprintf` and C#
   `Console.Out` were missing. A new `tests/printers_doc.rs` fails when a printer is added to the
