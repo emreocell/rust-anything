@@ -428,6 +428,26 @@ fn record_help_and_mcp_test_command_name_ruby() {
 }
 
 #[test]
+fn cases_help_and_mcp_cases_tool_name_shadow_cases() {
+    // `fuzz --journal --keep` marks the calls a shadow journaled as `"source": "shadow"`, and
+    // `cases` counts them under that name, so both lists of sources must name it.
+    let out = common::cli().args(["cases", "--help"]).output().unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        help.contains("(generated, inputs, tests, fuzz, shadow)"),
+        "`cases --help` does not name shadow cases: {help}"
+    );
+    let tools = tools();
+    let cases = tools.iter().find(|t| t["name"] == "cases").unwrap();
+    let mcp = cases["description"].as_str().unwrap();
+    assert!(
+        mcp.contains("(`sources`: generated, inputs, tests, fuzz, shadow)"),
+        "the MCP `cases` tool does not name shadow cases: {mcp}"
+    );
+}
+
+#[test]
 fn log_help_and_mcp_log_tool_name_go() {
     // `go` appends a `"command": "go"` entry when it switches a unit on, so both
     // descriptions of the audit log must name it next to enable and disable.

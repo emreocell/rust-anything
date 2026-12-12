@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `cases --help` and the MCP `cases` tool name `shadow` among the sources a case can come from, as
+  the loop table in how-it-works does: `fuzz --journal --keep` adds the calls a shadow journaled as
+  `shadow` cases, and `cases` counts them under that name (#2236).
 - Docs: the stdout bullet of "What a call is compared on" in how-it-works names every call `record`
   keeps as `stdout`: Ruby `printf`, `putc` and `p`, Kotlin `print`, PHP `vprintf` and C#
   `Console.Out` were missing. A new `tests/printers_doc.rs` fails when a printer is added to the
