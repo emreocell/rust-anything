@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Docs: "Switch a port on and off" in how-it-works says `enable` explains a manual switch for C too
+  (at link time), and its table of every way to switch has a row for running a C unit in Rust
+  alone: link the crate's static library in place of the C objects. Before, it named only PHP, C#
+  and Swift, and the table had only the C shadow (#2238).
 - Docs: the stdout bullet of "What a call is compared on" in how-it-works names every call `record`
   keeps as `stdout`: Ruby `printf`, `putc` and `p`, Kotlin `print`, PHP `vprintf` and C#
   `Console.Out` were missing. A new `tests/printers_doc.rs` fails when a printer is added to the
