@@ -379,10 +379,15 @@ installed, and TS that needs transforming (enums, parameter properties) is retri
   | Dependencies | 12 per crate with no Rust fit, 4 per crate not in the table |
   | Tests | **+10** when a test file imports it directly; **+4** when only its package has tests, counting a test in *another* package that imports this one by name |
 
-- **Status** is `ready` when readiness is 50 or more, the unit has no parse error and at most 25
-  places use high-severity risks (the logarithm above makes a hundred string slices cost little
-  more than ten, so the count is checked on its own); `caution` otherwise. A `caution` unit is
-  listed under start here only when fewer than three are ready, and then says so in its notes.
+- **Status** is decided in this order, and a unit takes the first that applies: `keep` for
+  platform-specific C (inline assembly, `volatile`, bitfields, packing), UI code or editor
+  extension code; `blocked` for a dependency with no Rust crate (`fit = "none"`) or dynamic code
+  (`eval`, code built at runtime, a computed import); `ready` when readiness is 50 or more, the
+  unit has no parse error and at most 25 places use high-severity risks (the logarithm above makes
+  a hundred string slices cost little more than ten, so the count is checked on its own); `caution`
+  otherwise. So a `keep` or `blocked` unit has that status whatever its readiness, and
+  `bridge --force` bridges it anyway. A `caution` unit is listed under start here only when fewer
+  than three are ready, and then says so in its notes.
 - **Density**: loops and string-offset operations per 100 lines, rounded to one decimal. It is reported, but the priority below uses loops only: a string-offset operation is a penalised risk and must not buy rank.
 - **Priority** is half readiness, half value, rounded to a whole number and clamped to 0–100, where value adds up to 100. It uses the readiness fraction before that is rounded for the report, so two units that both print 100 can still score differently:
 

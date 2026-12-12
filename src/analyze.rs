@@ -2305,6 +2305,33 @@ mod tests {
         assert_eq!(Status::Caution.label(), "caution");
         assert_eq!(Status::Blocked.label(), "blocked");
         assert_eq!(Status::Keep.label(), "keep");
+        // The **Status** bullet of how-it-works is the one place that explains the statuses: it
+        // names each, in the order `analyze` decides them.
+        let doc =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/how-it-works.md"))
+                .unwrap();
+        let start = doc
+            .find("\n- **Status**")
+            .expect("the Status bullet is in docs/how-it-works.md");
+        let bullet = &doc[start + 1..];
+        let bullet = &bullet[..bullet.find("\n- ").unwrap_or(bullet.len())];
+        let at = |status: Status| {
+            let label = format!("`{}`", status.label());
+            bullet
+                .find(&label)
+                .unwrap_or_else(|| panic!("the Status bullet does not name {label}: {bullet}"))
+        };
+        let order = [
+            Status::Keep,
+            Status::Blocked,
+            Status::Ready,
+            Status::Caution,
+        ]
+        .map(at);
+        assert!(
+            order.is_sorted(),
+            "the Status bullet names the statuses out of the order analyze decides them: {bullet}"
+        );
     }
 
     #[test]

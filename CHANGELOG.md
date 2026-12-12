@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Docs: the **Status** bullet of "What `analyze` looks at" in how-it-works names all four statuses
+  in the order `analyze` decides them: `keep` (platform-specific C, UI or editor code), `blocked`
+  (a dependency with no Rust crate, or dynamic code), then `ready`, and `caution` otherwise. It
+  named only `ready` and `caution`, so a unit with readiness 96 and one `eval` read as `ready`. A
+  unit test now fails when the bullet leaves a status out (#2239).
 - Docs: the stdout bullet of "What a call is compared on" in how-it-works names every call `record`
   keeps as `stdout`: Ruby `printf`, `putc` and `p`, Kotlin `print`, PHP `vprintf` and C#
   `Console.Out` were missing. A new `tests/printers_doc.rs` fails when a printer is added to the
